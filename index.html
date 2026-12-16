@@ -1,0 +1,391 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>すごろくゲーム</title>
+<style>
+:root{--pink:#d94e91;--deep:#a94b78;--line:#f2b7d0}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;font-family:system-ui,sans-serif;background:linear-gradient(135deg,#fff0f6,#ffe3ef);color:#63334c}
+.app{max-width:900px;margin:auto;background:#fff8fb;border:1px solid #f6c5da;border-radius:24px;padding:20px}
+h1,h2{text-align:center;color:var(--pink);margin:8px 0}
+h1{font-size:clamp(1.7rem,5vw,2.4rem)}
+.subtitle{text-align:center;color:var(--deep)}
+.panel{background:white;border:1px solid #f6d3e2;border-radius:16px;padding:14px;margin:14px 0}
+button{font:inherit;border:0;border-radius:12px;padding:12px 18px;background:var(--pink);color:white;font-weight:700;cursor:pointer}
+button:disabled{opacity:.45}
+button.secondary{background:white;color:var(--pink);border:1px solid var(--pink)}
+.full{width:100%}
+.choice{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin:14px 0}
+.choice label{background:#fff;border:1px solid var(--line);padding:9px 14px;border-radius:12px}
+.status{text-align:center;line-height:1.7;color:var(--deep);min-height:2em}
+.die{font-size:3rem;text-align:center}
+.turn{text-align:center;font-size:1.35rem;font-weight:800;margin:8px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.cell{min-height:72px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center}
+.cell.event{background:#ffe2ef}.cell.start{background:#f6b7d2}.cell.goal{background:#e98bb8}
+.cell-num{font-size:.78rem;color:var(--deep);font-weight:700}
+.cell-icon{font-size:1.05rem;min-height:1.2em}
+.tokens{display:flex;flex-wrap:wrap;justify-content:center;gap:2px}
+.token{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;border:1px solid white;font-size:15px}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.player{background:white;border:1px solid #f6d3e2;border-radius:12px;padding:10px}
+.player-top{display:flex;align-items:center;gap:8px;font-weight:800}
+.player-icon{width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
+.player small{display:block;margin-top:5px;color:var(--deep);min-height:1.3em}
+.rank-row{display:flex;align-items:center;gap:12px;background:white;border-radius:10px;padding:9px;margin:6px 0}
+.rank-num{font-size:1.2rem;font-weight:800;color:var(--pink)}
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rule{background:white;border-radius:12px;padding:10px;display:flex;align-items:center;gap:9px;font-size:.9rem}
+.rule b{font-size:1.35rem}
+.hidden{display:none!important}
+.note{font-size:.8rem;color:var(--deep);line-height:1.6}
+@media(max-width:480px){
+body{padding:8px}.app{padding:12px}
+.cell{min-height:60px;padding:3px}
+.cell-num{font-size:.7rem}
+.cell-icon{font-size:.9rem}
+.token{width:21px;height:21px;font-size:13px}
+.rules{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<main class="app">
+<h1>🎀 すごろくゲーム 🎀</h1>
+<h2>～世界の果てまですごろキュー～</h2>
+<p class="subtitle">みんなでゴールを目指そう！</p>
+
+<section id="setup" class="panel">
+<h2>プレイ人数を選んでね！</h2>
+<div class="choice">
+<label><input type="radio" name="count" value="2" checked> 2人</label>
+<label><input type="radio" name="count" value="3"> 3人</label>
+<label><input type="radio" name="count" value="4"> 4人</label>
+</div>
+<button id="startBtn" class="full">🎮 ゲームスタート！</button>
+</section>
+
+<section id="game" class="hidden">
+<div class="panel">
+<div id="die" class="die">🎲</div>
+<div id="turn" class="turn">1P の番！</div>
+<p id="message" class="status">ゲームスタート！サイコロを振ろう！</p>
+<button id="rollBtn" class="full">🎲 サイコロを振る！</button>
+</div>
+
+<h2>🌸 すごろくボード</h2>
+<div id="board" class="board"></div>
+
+<h2>🐾 キャラクター</h2>
+<div id="players" class="players"></div>
+
+<h2>🏆 ゴールランキング</h2>
+<div id="ranking"><p class="note">まだゴールした人はいないよ！</p></div>
+<button id="restartBtn" class="secondary full">🔄 最初からやり直す</button>
+</section>
+
+<section class="panel">
+<h2>📖 イベントマスのルール</h2>
+<div class="rules">
+<div class="rule"><b>💤</b> 1回休み</div>
+<div class="rule"><b>⬆️</b> 2マス進む</div>
+<div class="rule"><b>⬇️</b> 2マス戻る</div>
+<div class="rule"><b>🎲</b> もう一度！</div>
+<div class="rule"><b>🏋️</b> スクワット10回</div>
+<div class="rule"><b>🔙</b> 最初に戻る</div>
+<div class="rule"><b>🇬🇧</b> 日本語禁止！</div>
+</div>
+<p class="note">日本語禁止マスに止まったら、ゴールするまで日本語を話せないよ！</p>
+</section>
+</main>
+
+<script>
+"use strict";
+
+const characters = [
+{name:"ペンギン",emoji:"🐧",color:"#F5A623"},
+{name:"うさぎ",emoji:"🐰",color:"#F28DB8"},
+{name:"カエル",emoji:"🐸",color:"#55B96A"},
+{name:"ヘビ",emoji:"🐍",color:"#E94B4B"}
+];
+
+const events = {
+3:"skip",5:"forward",7:"squat",8:"english",
+9:"back",11:"again",13:"skip",15:"back",
+17:"forward",20:"english",21:"again",23:"skip",
+25:"backstart",27:"forward",29:"back",31:"squat",
+33:"skip",35:"again",37:"forward",38:"english",
+39:"back",43:"skip",45:"again",47:"forward",49:"back"
+};
+
+const eventInfo = {
+skip:["💤","1回休み"],
+forward:["⬆️","2マス進む"],
+back:["⬇️","2マス戻る"],
+again:["🎲","もう一度！"],
+squat:["🏋️","スクワット10回"],
+backstart:["🔙","最初に戻る"],
+english:["🇬🇧","日本語禁止！"]
+};
+
+const dieFaces=["⚀","⚁","⚂","⚃","⚄","⚅"];
+
+let players=[];
+let current=0;
+let rankings=[];
+let extraTurn=false;
+let gameOver=false;
+
+const $=id=>document.getElementById(id);
+
+function startGame(){
+const count=Number(document.querySelector('input[name="count"]:checked').value);
+
+players=characters.slice(0,count).map((c,i)=>({
+character:i,pos:0,skip:false,finished:false,englishBan:false
+}));
+
+current=0;
+rankings=[];
+extraTurn=false;
+gameOver=false;
+
+$("setup").classList.add("hidden");
+$("game").classList.remove("hidden");
+$("die").textContent="🎲";
+$("message").textContent="ゲームスタート！サイコロを振ろう！";
+
+render();
+}
+
+function nextPlayer(){
+if(players.every(p=>p.finished)){
+gameOver=true;
+return;
+}
+
+let next=current;
+
+do{
+next=(next+1)%players.length;
+}while(players[next].finished);
+
+current=next;
+}
+
+function moveByEvent(player,landing){
+let message="";
+const event=events[landing];
+
+if(!event)return {message,event:null};
+
+if(event==="forward"){
+player.pos=Math.min(50,player.pos+2);
+message="さらに2マス進んだよ！";
+}else if(event==="back"){
+player.pos=Math.max(0,player.pos-2);
+message="2マス戻ったよ！";
+}else if(event==="skip"){
+player.skip=true;
+message="次の自分の番はお休み！";
+}else if(event==="again"){
+message="もう一度振れるよ！";
+}else if(event==="squat"){
+message="スクワット10回！";
+}else if(event==="backstart"){
+player.pos=0;
+message="最初に戻っちゃった！";
+}else if(event==="english"){
+player.englishBan=true;
+message="ゴールするまで日本語禁止！";
+}
+
+return {message,event};
+}
+
+function rollDice(){
+if(gameOver)return;
+
+const player=players[current];
+
+if(player.skip){
+player.skip=false;
+$("die").textContent="💤";
+$("message").textContent=`${current+1}Pは1回休み！`;
+extraTurn=false;
+nextPlayer();
+render();
+return;
+}
+
+const dice=Math.floor(Math.random()*6)+1;
+const landing=Math.min(50,player.pos+dice);
+
+player.pos=landing;
+
+let message=`${current+1}Pは${dice}マス進んで${landing}マス！`;
+
+const result=moveByEvent(player,landing);
+
+if(result.message)message+=" "+result.message;
+
+if(player.pos>=50){
+player.pos=50;
+player.finished=true;
+player.englishBan=false;
+rankings.push(current);
+
+message+=" 🎉 ゴール！！";
+
+if(players.every(p=>p.finished)){
+gameOver=true;
+message+=" 全員ゴール！ゲーム終了！";
+}
+}
+
+$("die").textContent=dieFaces[dice-1];
+$("message").textContent=message;
+
+if(result.event==="again"&&!player.finished&&!gameOver){
+extraTurn=true;
+}else{
+extraTurn=false;
+nextPlayer();
+}
+
+render();
+}
+
+function render(){
+
+$("turn").textContent=gameOver?"ゲーム終了！":`${current+1}P の番！`;
+
+$("rollBtn").disabled=gameOver;
+
+$("rollBtn").textContent=
+extraTurn?"🎲 もう一度振る！":"🎲 サイコロを振る！";
+
+$("board").innerHTML="";
+
+for(let n=0;n<=50;n++){
+
+const cell=document.createElement("div");
+
+const event=events[n];
+
+cell.className="cell"+
+(event?" event":"")+
+(n===0?" start":"")+
+(n===50?" goal":"");
+
+const label=document.createElement("div");
+label.className="cell-num";
+label.textContent=n===0?"START":n===50?"GOAL":n;
+
+cell.appendChild(label);
+
+const icon=document.createElement("div");
+icon.className="cell-icon";
+icon.textContent=event?eventInfo[event][0]:"";
+
+cell.appendChild(icon);
+
+const tokens=document.createElement("div");
+tokens.className="tokens";
+
+players.forEach((p,i)=>{
+if(p.pos===n){
+
+const token=document.createElement("span");
+token.className="token";
+token.style.background=characters[p.character].color;
+token.textContent=characters[p.character].emoji;
+token.title=`${i+1}P`;
+
+tokens.appendChild(token);
+}
+});
+
+cell.appendChild(tokens);
+$("board").appendChild(cell);
+}
+
+$("players").innerHTML="";
+
+players.forEach((p,i)=>{
+
+const card=document.createElement("div");
+card.className="player";
+
+const top=document.createElement("div");
+top.className="player-top";
+
+const icon=document.createElement("span");
+icon.className="player-icon";
+icon.style.background=characters[p.character].color;
+icon.textContent=characters[p.character].emoji;
+
+const name=document.createElement("span");
+name.textContent=`${i+1}P・${characters[p.character].name}`;
+
+top.append(icon,name);
+card.appendChild(top);
+
+const small=document.createElement("small");
+
+small.textContent=
+p.finished?"🏆 ゴール！":
+p.skip?"💤 次回休み":
+p.englishBan?"🇬🇧 日本語禁止中":
+`現在 ${p.pos} マス`;
+
+card.appendChild(small);
+$("players").appendChild(card);
+});
+
+$("ranking").innerHTML="";
+
+if(rankings.length===0){
+
+const note=document.createElement("p");
+note.className="note";
+note.textContent="まだゴールした人はいないよ！";
+
+$("ranking").appendChild(note);
+
+}else{
+
+rankings.forEach((playerIndex,i)=>{
+
+const row=document.createElement("div");
+row.className="rank-row";
+
+const rank=document.createElement("span");
+rank.className="rank-num";
+rank.textContent=`${i+1}位`;
+
+const name=document.createElement("strong");
+name.textContent=
+`${characters[players[playerIndex].character].emoji} ${playerIndex+1}P`;
+
+row.append(rank,name);
+$("ranking").appendChild(row);
+
+});
+}
+}
+
+$("startBtn").addEventListener("click",startGame);
+$("rollBtn").addEventListener("click",rollDice);
+
+$("restartBtn").addEventListener("click",()=>{
+$("game").classList.add("hidden");
+$("setup").classList.remove("hidden");
+});
+
+</script>
+</body>
+</html>
